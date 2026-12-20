@@ -12,47 +12,49 @@ import java.util.Map;
 public class OllamaService {
 
     private final RestClient restClient;
+    private final String apiKey;
     private final String model;
 
     public OllamaService(
-            @Value("${ollama.base-url}") String baseUrl,
-            @Value("${ollama.model}") String model) {
+            @Value("${gemini.api-key:}") String apiKey,
+            @Value("${gemini.model:gemini-3.8-flash}") String model) {
+
+        this.apiKey = apiKey;
+        this.model = model;
 
         this.restClient = RestClient.builder()
-                .baseUrl(baseUrl)
+                .baseUrl("https://generativelanguage.googleapis.com")
                 .build();
-
-        this.model = model;
     }
 
     public Map<String, Object> getStatus() {
 
+        if (apiKey == null || apiKey.isBlank()) {
+            return Map.of(
+                    "connected", false,
+                    "model", model,
+                    "modelAvailable", false,
+                    "message", "Gemini API key is not configured."
+            );
+        }
+
         Map<?, ?> response = restClient.get()
-                .uri("/api/tags")
+                .uri("/v1beta/models/{model}", model)
+                .header("x-goog-api-key", apiKey)
                 .retrieve()
                 .body(Map.class);
 
         if (response == null) {
             throw new IllegalStateException(
-                    "Ollama returned an empty response."
+                    "Gemini returned an empty status response."
             );
         }
-
-        List<?> models = (List<?>) response.get("models");
-
-        boolean modelAvailable = models != null &&
-                models.stream().anyMatch(item ->
-                        item instanceof Map<?, ?> modelInfo &&
-                        model.equals(modelInfo.get("name"))
-                );
 
         return Map.of(
                 "connected", true,
                 "model", model,
-                "modelAvailable", modelAvailable,
-                "message", modelAvailable
-                        ? "Ollama and the configured model are ready."
-                        : "Ollama is running, but the configured model is missing."
+                "modelAvailable", true,
+                "message", "Gemini API and configured model are ready."
         );
     }
 
@@ -61,6 +63,12 @@ public class OllamaService {
         if (prompt == null || prompt.isBlank()) {
             throw new IllegalArgumentException(
                     "Generation prompt cannot be empty."
+            );
+        }
+
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalStateException(
+                    "Gemini API key is not configured."
             );
         }
 
@@ -132,49 +140,78 @@ public class OllamaService {
                 """;
 
         Map<String, Object> request = Map.of(
-                "model", model,
-                "messages", List.of(
-                        Map.of(
-                                "role", "system",
-                                "content", systemInstruction
-                        ),
-                        Map.of(
-                                "role", "user",
-                                "content", prompt + "\n/no_think"
+                "systemInstruction",
+                Map.of(
+                        "parts",
+                        List.of(
+                                Map.of("text", systemInstruction)
                         )
                 ),
-                "stream", false,
-                "keep_alive", "10m",
-                "options", Map.of(
+
+                "contents",
+                List.of(
+                        Map.of(
+                                "role", "user",
+                                "parts",
+                                List.of(
+                                        Map.of("text", prompt)
+                                )
+                        )
+                ),
+
+                "generationConfig",
+                Map.of(
                         "temperature", 0.1,
-                        "num_predict", 1600,
-                        "num_ctx", 4096
+                        "maxOutputTokens", 4096
                 )
         );
 
         Map<?, ?> response = restClient.post()
-                .uri("/api/chat")
+                .uri("/v1beta/models/{model}:generateContent", model)
+                .header("x-goog-api-key", apiKey)
+                .header("Content-Type", "application/json")
                 .body(request)
                 .retrieve()
                 .body(Map.class);
 
         if (response == null ||
-                !(response.get("message") instanceof Map<?, ?> message)) {
+                !(response.get("candidates") instanceof List<?> candidates)
+                || candidates.isEmpty()) {
 
             throw new IllegalStateException(
-                    "Ollama returned an invalid response."
+                    "Gemini returned no generated candidates."
             );
         }
 
-        Object content = message.get("content");
+        Object candidateObject = candidates.get(0);
 
-        if (!(content instanceof String result) || result.isBlank()) {
+        if (!(candidateObject instanceof Map<?, ?> candidate)
+                || !(candidate.get("content") instanceof Map<?, ?> content)
+                || !(content.get("parts") instanceof List<?> parts)) {
+
             throw new IllegalStateException(
-                    "Ollama returned empty generated content."
+                    "Gemini returned an invalid response."
             );
         }
 
-        return result.trim();
+        StringBuilder result = new StringBuilder();
+
+        for (Object partObject : parts) {
+
+            if (partObject instanceof Map<?, ?> part
+                    && part.get("text") instanceof String text) {
+
+                result.append(text);
+            }
+        }
+
+        if (result.toString().isBlank()) {
+            throw new IllegalStateException(
+                    "Gemini returned empty generated content."
+            );
+        }
+
+        return result.toString().trim();
     }
 }
 

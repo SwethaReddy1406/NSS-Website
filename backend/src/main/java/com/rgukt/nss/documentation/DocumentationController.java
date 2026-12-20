@@ -40,7 +40,7 @@ public class DocumentationController {
         } catch (Exception exception) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
-                    "Cannot connect to the local AI service. Check Ollama.",
+                    "Cannot connect to the Gemini API. Check Gemini configuration.",
                     exception
             );
         }
@@ -78,7 +78,7 @@ public class DocumentationController {
         } catch (Exception exception) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
-                    "AI generation failed. Check Ollama.",
+                    "AI generation failed. Check Gemini API configuration.",
                     exception
             );
         }
@@ -174,7 +174,7 @@ public class DocumentationController {
         } catch (Exception exception) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
-                    "Document generation failed. Check the Ollama service.",
+                    "Document generation failed. Check Gemini API configuration.",
                     exception
             );
         }
