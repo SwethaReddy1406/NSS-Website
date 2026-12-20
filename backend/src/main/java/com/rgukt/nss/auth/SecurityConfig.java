@@ -1,5 +1,7 @@
+
 package com.rgukt.nss.auth;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -17,106 +19,95 @@ import java.util.List;
 @EnableWebSecurity
 public class SecurityConfig {
 
+    @Value("${app.cookie.same-site:Lax}")
+    private String cookieSameSite;
+
+    @Value("${app.cookie.secure:false}")
+    private boolean cookieSecure;
+
     @Bean
-    public SecurityFilterChain securityFilterChain(
-            HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
             .csrf(csrf -> {
-                CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
-                repository.setCookieCustomizer(cookie -> cookie.sameSite("None").secure(true));
+                CookieCsrfTokenRepository repository =
+                    CookieCsrfTokenRepository.withHttpOnlyFalse();
+
+                repository.setCookieCustomizer(cookie -> cookie
+                    .sameSite(cookieSameSite)
+                    .secure(cookieSecure)
+                );
+
                 csrf.csrfTokenRepository(repository);
             })
 
             .authorizeHttpRequests(auth -> auth
 
-                // Allow preflight requests
-                .requestMatchers(HttpMethod.OPTIONS, "/**")
-                .permitAll()
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                // Authentication endpoints
+                // Authentication
                 .requestMatchers(
                     "/api/auth/login",
                     "/api/auth/csrf"
                 ).permitAll()
 
-                // Health check
+                // Public GET APIs
+                .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/statistics").permitAll()
                 .requestMatchers(
                     HttpMethod.GET,
-                    "/api/health"
+                    "/api/notifications/public/announcements"
                 ).permitAll()
 
-                // Public homepage statistics
                 .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/statistics"
+                    HttpMethod.POST,
+                    "/api/statistics/visit"
                 ).permitAll()
-// Public homepage announcements
-.requestMatchers(
-    HttpMethod.GET,
-    "/api/notifications/public/announcements"
-).permitAll()
-// Record homepage visits
-.requestMatchers(
-    HttpMethod.POST,
-    "/api/statistics/visit"
-).permitAll()
-                // Public published activities
+
                 .requestMatchers(
                     HttpMethod.GET,
                     "/api/activities"
                 ).permitAll()
-// Public activity images
-.requestMatchers(
-    HttpMethod.GET,
-    "/uploads/activities/**"
-).permitAll()
-                // Coordinator activity administration
+
                 .requestMatchers(
                     HttpMethod.GET,
-                    "/api/activities/admin"
-                ).hasRole("COORDINATOR")
+                    "/uploads/activities/**"
+                ).permitAll()
 
-                // Public units listing
                 .requestMatchers(
                     HttpMethod.GET,
                     "/api/units",
                     "/api/units/**"
                 ).permitAll()
 
-                // Public contact form submission
+                // Public POST APIs
                 .requestMatchers(
                     HttpMethod.POST,
                     "/api/contact"
                 ).permitAll()
 
-                // Public volunteer registration
                 .requestMatchers(
                     HttpMethod.POST,
                     "/api/volunteers"
                 ).permitAll()
 
-                // Public volunteer account activation
                 .requestMatchers(
                     HttpMethod.POST,
                     "/api/volunteer-activation/activate"
                 ).permitAll()
 
-                // Volunteers can access their own attendance
+                // Coordinator-only APIs
                 .requestMatchers(
                     HttpMethod.GET,
-                    "/api/attendance/my"
-                ).hasRole("VOLUNTEER")
+                    "/api/activities/admin"
+                ).hasRole("COORDINATOR")
 
-                // Volunteers can view their own profile
                 .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/volunteers/my-profile"
-                ).hasRole("VOLUNTEER")
+                    "/api/documentation/**"
+                ).hasRole("COORDINATOR")
 
-                // Coordinator-only management APIs
                 .requestMatchers(
                     "/api/activities/**",
                     "/api/events/**",
@@ -126,7 +117,18 @@ public class SecurityConfig {
                     "/api/volunteer-activation/**"
                 ).hasRole("COORDINATOR")
 
-                // All remaining endpoints require authentication
+                // Volunteer-only APIs
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/attendance/my"
+                ).hasRole("VOLUNTEER")
+
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/volunteers/my-profile"
+                ).hasRole("VOLUNTEER")
+
+                // Everything else requires authentication
                 .anyRequest().authenticated()
             );
 
@@ -136,47 +138,40 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
 
-        CorsConfiguration configuration =
-            new CorsConfiguration();
+        CorsConfiguration configuration = new CorsConfiguration();
 
-        configuration.setAllowedOrigins(
-            List.of("http://localhost:5173","http://localhost:5174","https://nss-website-1-z1sv.onrender.com")
-        );
+        configuration.setAllowedOrigins(List.of(
+            "http://localhost:5173",
+            "http://localhost:5174",
+            "https://nss-website-1-z1sv.onrender.com"
+        ));
 
         configuration.setAllowCredentials(true);
 
-        configuration.setAllowedMethods(
-            List.of(
-                "GET",
-                "POST",
-                "PUT",
-                "DELETE",
-                "PATCH",
-                "OPTIONS"
-            )
-        );
+        configuration.setAllowedMethods(List.of(
+            "GET",
+            "POST",
+            "PUT",
+            "DELETE",
+            "PATCH",
+            "OPTIONS"
+        ));
 
-        configuration.setAllowedHeaders(
-            List.of(
-                "Authorization",
-                "Content-Type",
-                "X-XSRF-TOKEN",
-                "X-Requested-With"
-            )
-        );
+        configuration.setAllowedHeaders(List.of(
+            "Authorization",
+            "Content-Type",
+            "X-XSRF-TOKEN",
+            "X-Requested-With"
+        ));
 
-        configuration.setExposedHeaders(
-            List.of("Authorization")
-        );
+        configuration.setExposedHeaders(List.of("Authorization"));
 
         UrlBasedCorsConfigurationSource source =
             new UrlBasedCorsConfigurationSource();
 
-        source.registerCorsConfiguration(
-            "/**",
-            configuration
-        );
+        source.registerCorsConfiguration("/**", configuration);
 
         return source;
     }
 }
+

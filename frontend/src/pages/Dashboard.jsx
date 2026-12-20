@@ -25,12 +25,12 @@ function Dashboard() {
           eventsResponse,
           notificationResponse,
         ] = await Promise.all([
-          apiFetch("/api/auth/me", { credentials: "include" }),
-          apiFetch("/api/units", { credentials: "include" }),
-          apiFetch("/api/activities", { credentials: "include" }),
-          apiFetch("/api/volunteers", { credentials: "include" }),
-          apiFetch("/api/events", { credentials: "include" }),
-          apiFetch("/api/notifications/count", { credentials: "include" }),
+          apiFetch("/api/auth/me"),
+          apiFetch("/api/units"),
+          apiFetch("/api/activities"),
+          apiFetch("/api/volunteers"),
+          apiFetch("/api/events"),
+          apiFetch("/api/notifications/count"),
         ]);
 
         if (meResponse.ok) {
@@ -79,15 +79,12 @@ function Dashboard() {
 
   async function handleLogout() {
     try {
-      const csrfResponse = await apiFetch("/api/auth/csrf", {
-        credentials: "include",
-      });
+      const csrfResponse = await apiFetch("/api/auth/csrf");
 
       const csrfData = await csrfResponse.json();
 
       await apiFetch("/api/auth/logout", {
         method: "POST",
-        credentials: "include",
         headers: {
           "X-XSRF-TOKEN": csrfData.token,
         },
@@ -164,6 +161,18 @@ function Dashboard() {
       icon: "🔔",
       link: "/dashboard/notifications",
     },
+    {
+      title: "Documentation Centre",
+      description: "Create NSS reports, letters and official documents",
+      icon: "📄",
+      link: "/dashboard/documentation",
+    },
+    {
+      title: "Contact Messages",
+      description: "View messages received through the website",
+      icon: "✉️",
+      link: "/dashboard/contact-messages",
+    },
   ];
 
   return (
@@ -183,14 +192,29 @@ function Dashboard() {
             📊 Dashboard
           </Link>
 
-          <Link to="/dashboard/activities">🌱 Activities</Link>
-          <Link to="/events">📅 Events</Link>
-          <Link to="/units-management">🏢 Units</Link>
-          <Link to="/volunteers">👥 Volunteers</Link>
-          <Link to="/attendance">📝 Attendance</Link>
+          <Link to="/dashboard/activities">
+            🌱 Activities
+          </Link>
+
+          <Link to="/events">
+            📅 Events
+          </Link>
+
+          <Link to="/units-management">
+            🏢 Units
+          </Link>
+
+          <Link to="/volunteers">
+            👥 Volunteers
+          </Link>
+
+          <Link to="/attendance">
+            📝 Attendance
+          </Link>
 
           <Link to="/dashboard/notifications">
             🔔 Notifications
+
             {unreadCount > 0 && (
               <span
                 style={{
@@ -207,11 +231,19 @@ function Dashboard() {
             )}
           </Link>
 
-          <Link to="/dashboard/contact-messages">✉️ Contact Messages</Link>
+          <Link to="/dashboard/contact-messages">
+            ✉️ Contact Messages
+          </Link>
+
+          <Link to="/dashboard/documentation">
+            📄 Documentation Centre
+          </Link>
         </nav>
 
         <div className="dashboard-sidebar-bottom">
-          <Link to="/">↩ Visit Website</Link>
+          <Link to="/">
+            ↩ Visit Website
+          </Link>
 
           <button
             onClick={handleLogout}
@@ -253,6 +285,7 @@ function Dashboard() {
         <section className="dashboard-welcome">
           <div>
             <span>NOT ME, BUT YOU</span>
+
             <h2>Welcome to NSS Dashboard 👋</h2>
 
             <p>
@@ -266,7 +299,9 @@ function Dashboard() {
         <section className="dashboard-stats">
           {stats.map((stat) => (
             <div className="dashboard-stat-card" key={stat.title}>
-              <div className={`stat-icon ${stat.color}`}>{stat.icon}</div>
+              <div className={`stat-icon ${stat.color}`}>
+                {stat.icon}
+              </div>
 
               <div>
                 <p>{stat.title}</p>

@@ -1,0 +1,355 @@
+
+/* =========================================
+   NSS AI DOCUMENTATION CENTRE
+========================================= */
+
+.documentation-page {
+  width: 100%;
+  min-height: 65vh;
+  background: #f8fafc;
+}
+
+.documentation-main {
+  width: 100%;
+  max-width: 1250px;
+  margin: 0 auto;
+  padding: 28px 30px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+/* Back button */
+
+.documentation-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 22px;
+  padding: 10px 17px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #fff;
+  color: #1e293b;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.documentation-back-button:hover {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+
+/* Page heading */
+
+.documentation-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 25px;
+}
+
+.documentation-header h1 {
+  margin-bottom: 8px;
+}
+
+.documentation-header p,
+.documentation-panel > p {
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.ai-status,
+.generated-label {
+  background: #e0f2fe;
+  color: #075985;
+  padding: 8px 13px;
+  border-radius: 20px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* Main panels */
+
+.documentation-panel {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 24px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.documentation-panel h2 {
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+
+/* Document selection */
+
+.documentation-types {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.documentation-type {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+  padding: 18px;
+  border: 1px solid #dbe2ea;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  color: #1e293b;
+  transition: 0.2s ease;
+}
+
+.documentation-type:hover,
+.documentation-type.selected {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.documentation-type strong {
+  font-size: 15px;
+}
+
+.documentation-type span {
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Questionnaire */
+
+.documentation-form {
+  margin-top: 20px;
+}
+
+.documentation-field {
+  margin-bottom: 18px;
+}
+
+.documentation-field label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.documentation-field input,
+.documentation-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font: inherit;
+  background: #fff;
+  color: #1e293b;
+}
+
+.documentation-field textarea {
+  resize: vertical;
+}
+
+.documentation-field input:focus,
+.documentation-field textarea:focus,
+.generated-document-editor:focus {
+  outline: 2px solid #93c5fd;
+  border-color: #2563eb;
+}
+
+.required-mark {
+  color: #dc2626;
+}
+
+/* Generate button */
+
+.documentation-generate {
+  padding: 13px 22px;
+  border: none;
+  border-radius: 8px;
+  background: #1d4ed8;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.documentation-generate:hover {
+  background: #1e40af;
+}
+
+.documentation-generate:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* Messages */
+
+.documentation-note {
+  margin-top: 15px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.documentation-error {
+  color: #b91c1c;
+  background: #fef2f2;
+  padding: 12px;
+  border-radius: 7px;
+}
+
+.documentation-success {
+  color: #166534;
+  background: #f0fdf4;
+  padding: 12px;
+  border-radius: 7px;
+}
+
+/* Generated document */
+
+.generated-heading,
+.generated-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.generated-document-editor {
+  width: 100%;
+  min-height: 550px;
+  box-sizing: border-box;
+  margin-top: 20px;
+  padding: 25px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  resize: vertical;
+  font-family: Georgia, serif;
+  font-size: 15px;
+  line-height: 1.8;
+  color: #1e293b;
+  background: #fff;
+}
+
+/* Action buttons */
+
+.generated-actions {
+  justify-content: flex-start;
+  margin-top: 16px;
+}
+
+.generated-actions button {
+  padding: 10px 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #fff;
+  cursor: pointer;
+  font-weight: 600;
+  transition: 0.2s ease;
+}
+
+.generated-actions button:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.generated-actions button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* Activity photographs */
+
+.activity-photo-previews {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.activity-photo-preview {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.activity-photo-preview img {
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.activity-photo-preview p {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.activity-photo-preview button {
+  padding: 6px 10px;
+  border: 1px solid #fecaca;
+  border-radius: 5px;
+  background: #fef2f2;
+  color: #b91c1c;
+  cursor: pointer;
+}
+
+/* Responsive layout */
+
+@media (max-width: 900px) {
+  .documentation-types {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .documentation-main {
+    padding: 20px;
+  }
+}
+
+@media (max-width: 600px) {
+  .documentation-types {
+    grid-template-columns: 1fr;
+  }
+
+  .documentation-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .documentation-panel {
+    padding: 16px;
+  }
+
+  .documentation-main {
+    padding: 18px 14px;
+  }
+
+  .generated-document-editor {
+    min-height: 450px;
+    padding: 15px;
+  }
+
+  .generated-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .generated-actions button {
+    width: 100%;
+  }
+}
+

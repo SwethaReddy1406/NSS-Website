@@ -1,6 +1,7 @@
 import { apiFetch } from "../api.js";
 
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import "./Attendance.css";
 
 const API = "/api";
@@ -11,6 +12,7 @@ function getToday() {
 }
 
 function Attendance() {
+  const navigate = useNavigate();
   const [type, setType] = useState("activity");
   const [activities, setActivities] = useState([]);
   const [events, setEvents] = useState([]);
@@ -329,9 +331,8 @@ function Attendance() {
     <div className="attendance-page">
       <div className="attendance-header">
         <button onClick={() => window.location.href = "/dashboard"}>
-          ← Back to Dashboard
-        </button>
-
+  ← Back to Dashboard
+</button>
         <h1>Attendance Management</h1>
         <p>Manage volunteer attendance for activities and events.</p>
       </div>
