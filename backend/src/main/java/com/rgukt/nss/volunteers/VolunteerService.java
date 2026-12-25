@@ -2,6 +2,8 @@
 package com.rgukt.nss.volunteers;
 
 import com.rgukt.nss.attendance.AttendanceRepository;
+import com.rgukt.nss.auth.User;
+import com.rgukt.nss.auth.UserRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,15 +16,18 @@ public class VolunteerService {
     private final VolunteerRepository volunteerRepository;
     private final AttendanceRepository attendanceRepository;
     private final VolunteerActivationRepository activationRepository;
+    private final UserRepository userRepository;
 
     public VolunteerService(
             VolunteerRepository volunteerRepository,
             AttendanceRepository attendanceRepository,
-            VolunteerActivationRepository activationRepository) {
+            VolunteerActivationRepository activationRepository,
+            UserRepository userRepository) {
 
         this.volunteerRepository = volunteerRepository;
         this.attendanceRepository = attendanceRepository;
         this.activationRepository = activationRepository;
+        this.userRepository = userRepository;
     }
 
     public Volunteer getVolunteerByEmail(String email) {
@@ -82,13 +87,19 @@ public class VolunteerService {
 
         Volunteer volunteer = getVolunteerById(id);
 
-        // Delete activation records first.
+        // Delete activation records.
         activationRepository.deleteByVolunteerId(id);
 
         // Delete attendance records.
         attendanceRepository.deleteByVolunteerId(id);
 
-        // Finally delete the volunteer.
+        // Delete the associated login account, if present.
+        userRepository.findByEmail(volunteer.getEmail())
+                .filter(user -> user.getRole().name().equals("VOLUNTEER"))
+                .ifPresent(userRepository::delete);
+
+        // Finally delete the volunteer profile.
         volunteerRepository.delete(volunteer);
     }
 }
+
