@@ -1,3 +1,4 @@
+
 import { apiFetch } from "../api.js";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -13,6 +14,21 @@ const emptyForm = {
   department: "",
   academicYear: "",
   unitName: "",
+};
+
+// Safely read JSON or plain-text API responses.
+const readResponse = async (response) => {
+  const text = await response.text();
+
+  if (!text) {
+    return {};
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { message: text };
+  }
 };
 
 function VolunteerManagement() {
@@ -40,18 +56,24 @@ function VolunteerManagement() {
     setError("");
 
     try {
-      const response = await apiFetch(API, {
-        credentials: "include",
-      });
+      const response = await apiFetch(API);
 
       if (!response.ok) {
-        throw new Error("Unable to load volunteers.");
+        const data = await readResponse(response);
+        throw new Error(
+          data.message || `Unable to load volunteers (${response.status}).`
+        );
       }
 
       const data = await response.json();
+
+      if (!Array.isArray(data)) {
+        throw new Error("Invalid volunteer data received from server.");
+      }
+
       setVolunteers(data);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Unable to load volunteers.");
     } finally {
       setLoading(false);
     }
@@ -63,15 +85,20 @@ function VolunteerManagement() {
 
   // Get CSRF token
   const getCsrfToken = async () => {
-    const response = await apiFetch("/api/auth/csrf", {
-      credentials: "include",
-    });
+    const response = await apiFetch("/api/auth/csrf");
 
     if (!response.ok) {
-      throw new Error("Could not obtain security token.");
+      throw new Error(
+        `Could not obtain security token (${response.status}). Please log in again.`
+      );
     }
 
-    const data = await response.json();
+    const data = await readResponse(response);
+
+    if (!data.token) {
+      throw new Error("Security token was not received. Please log in again.");
+    }
+
     return data.token;
   };
 
@@ -135,7 +162,6 @@ function VolunteerManagement() {
 
       const response = await apiFetch(url, {
         method,
-        credentials: "include",
         headers: {
           "Content-Type": "application/json",
           "X-XSRF-TOKEN": token,
@@ -144,16 +170,20 @@ function VolunteerManagement() {
       });
 
       if (!response.ok) {
-        const message = await response.text();
-        throw new Error(message || "Failed to save volunteer.");
+        const data = await readResponse(response);
+        throw new Error(
+          data.message || `Failed to save volunteer (${response.status}).`
+        );
       }
+
+      const wasEditing = Boolean(editingId);
 
       setShowForm(false);
       setEditingId(null);
       setForm(emptyForm);
 
       setSuccess(
-        editingId
+        wasEditing
           ? "Volunteer updated successfully."
           : "Volunteer added successfully."
       );
@@ -181,6 +211,7 @@ function VolunteerManagement() {
     setError("");
     setSuccess("");
     setActivationLink("");
+    setActivationVolunteerId(null);
 
     try {
       const token = await getCsrfToken();
@@ -189,7 +220,6 @@ function VolunteerManagement() {
         `${API}/${volunteer.id}/status?status=${status}`,
         {
           method: "PATCH",
-          credentials: "include",
           headers: {
             "X-XSRF-TOKEN": token,
           },
@@ -197,8 +227,10 @@ function VolunteerManagement() {
       );
 
       if (!response.ok) {
-        const message = await response.text();
-        throw new Error(message || `Failed to ${action} volunteer.`);
+        const data = await readResponse(response);
+        throw new Error(
+          data.message || `Failed to ${action} volunteer (${response.status}).`
+        );
       }
 
       setSuccess(`Volunteer ${action}d successfully.`);
@@ -223,28 +255,41 @@ function VolunteerManagement() {
         `/api/volunteer-activation/${volunteer.id}/generate`,
         {
           method: "POST",
-          credentials: "include",
           headers: {
             "X-XSRF-TOKEN": token,
           },
         }
       );
 
-      const data = await response.json();
+      const data = await readResponse(response);
 
       if (!response.ok) {
+        if (response.status === 403) {
+          throw new Error(
+            "Access denied (403). Your coordinator session may have expired, or the server rejected the request. Please log out, log in again as Coordinator, and retry."
+          );
+        }
+
         throw new Error(
-          data.message || "Failed to generate activation link."
+          data.message ||
+            `Failed to generate activation link (${response.status}).`
+        );
+      }
+
+      if (!data.activationUrl) {
+        throw new Error(
+          data.message || "The server did not return an activation link."
         );
       }
 
       setActivationLink(data.activationUrl);
       setActivationVolunteerId(volunteer.id);
+
       setSuccess(
         `Activation link generated for ${volunteer.fullName}.`
       );
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Unable to generate activation link.");
     } finally {
       setActivationLoadingId(null);
     }
@@ -278,19 +323,22 @@ function VolunteerManagement() {
 
       const response = await apiFetch(`${API}/${volunteer.id}`, {
         method: "DELETE",
-        credentials: "include",
         headers: {
           "X-XSRF-TOKEN": token,
         },
       });
 
       if (!response.ok) {
-        const message = await response.text();
-        throw new Error(message || "Failed to delete volunteer.");
+        const data = await readResponse(response);
+        throw new Error(
+          data.message || `Failed to delete volunteer (${response.status}).`
+        );
       }
 
       setSuccess("Volunteer deleted successfully.");
       setActivationLink("");
+      setActivationVolunteerId(null);
+
       await loadVolunteers();
     } catch (err) {
       setError(err.message);
@@ -328,7 +376,6 @@ function VolunteerManagement() {
 
   return (
     <div className="volunteer-management">
-
       {/* Header */}
       <div className="volunteer-management-header">
         <div>
@@ -460,7 +507,6 @@ function VolunteerManagement() {
 
           <form onSubmit={handleSubmit}>
             <div className="volunteer-form-grid">
-
               <div className="volunteer-field">
                 <label>Full Name *</label>
                 <input
@@ -539,7 +585,6 @@ function VolunteerManagement() {
                   placeholder="Example: NSS Unit 1"
                 />
               </div>
-
             </div>
 
             <div className="volunteer-form-actions">
@@ -573,7 +618,6 @@ function VolunteerManagement() {
 
       {/* Volunteers table */}
       <div className="volunteer-table-card">
-
         <div className="volunteer-table-heading">
           <h2>All Volunteers</h2>
 
@@ -654,7 +698,6 @@ function VolunteerManagement() {
 
                     <td>
                       <div className="volunteer-actions">
-
                         {volunteer.status === "PENDING" && (
                           <>
                             <button
@@ -736,3 +779,4 @@ function VolunteerManagement() {
 }
 
 export default VolunteerManagement;
+
