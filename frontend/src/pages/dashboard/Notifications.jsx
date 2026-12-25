@@ -8,6 +8,7 @@ function Notifications() {
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -40,6 +41,19 @@ function Notifications() {
     loadAnnouncements();
   }, []);
 
+  async function getCsrfToken() {
+    const response = await apiFetch("/api/auth/csrf", {
+      credentials: "include",
+    });
+
+    if (!response.ok) {
+      throw new Error("Unable to obtain security token.");
+    }
+
+    const csrf = await response.json();
+    return csrf.token;
+  }
+
   async function sendAnnouncement(e) {
     e.preventDefault();
     setError("");
@@ -53,22 +67,14 @@ function Notifications() {
     setSending(true);
 
     try {
-      const csrfResponse = await apiFetch("/api/auth/csrf", {
-        credentials: "include",
-      });
-
-      if (!csrfResponse.ok) {
-        throw new Error("Unable to obtain security token.");
-      }
-
-      const csrf = await csrfResponse.json();
+      const token = await getCsrfToken();
 
       const response = await apiFetch(`${API}/announce`, {
         method: "POST",
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          "X-XSRF-TOKEN": csrf.token,
+          "X-XSRF-TOKEN": token,
         },
         body: JSON.stringify({
           title: title.trim(),
@@ -82,18 +88,54 @@ function Notifications() {
         throw new Error(result.message || "Failed to send announcement.");
       }
 
-      setSuccess(
-        `Announcement saved and sent. Recipients: ${result.recipients}`
-      );
-
+      setSuccess(`Announcement sent successfully. Recipients: ${result.recipients}`);
       setTitle("");
       setMessage("");
-
       await loadAnnouncements();
     } catch (err) {
       setError(err.message);
     } finally {
       setSending(false);
+    }
+  }
+
+  async function deleteAnnouncement(id) {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this announcement? It will also be removed from the public announcements and its linked volunteer notifications."
+    );
+
+    if (!confirmed) return;
+
+    setError("");
+    setSuccess("");
+    setDeletingId(id);
+
+    try {
+      const token = await getCsrfToken();
+
+      const response = await apiFetch(`${API}/sent/${id}`, {
+        method: "DELETE",
+        credentials: "include",
+        headers: {
+          "X-XSRF-TOKEN": token,
+        },
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Failed to delete announcement.");
+      }
+
+      setAnnouncements((previous) =>
+        previous.filter((item) => item.id !== id)
+      );
+
+      setSuccess("Announcement deleted successfully.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -116,26 +158,32 @@ function Notifications() {
       <p>Send announcements and view previously sent announcements.</p>
 
       {error && (
-        <p style={{ color: "#dc2626", background: "#fee2e2", padding: "12px" }}>
+        <p style={{
+          color: "#dc2626",
+          background: "#fee2e2",
+          padding: "12px",
+        }}>
           {error}
         </p>
       )}
 
       {success && (
-        <p style={{ color: "#15803d", background: "#dcfce7", padding: "12px" }}>
+        <p style={{
+          color: "#15803d",
+          background: "#dcfce7",
+          padding: "12px",
+        }}>
           {success}
         </p>
       )}
 
-      <div
-        style={{
-          background: "#fff",
-          padding: "24px",
-          borderRadius: "10px",
-          marginBottom: "30px",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
-        }}
-      >
+      <div style={{
+        background: "#fff",
+        padding: "24px",
+        borderRadius: "10px",
+        marginBottom: "30px",
+        boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
+      }}>
         <h2>Send Announcement</h2>
 
         <form onSubmit={sendAnnouncement}>
@@ -182,15 +230,13 @@ function Notifications() {
       </div>
 
       <div>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "12px",
-          }}
-        >
+        <div style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "12px",
+        }}>
           <h2>Sent Announcement History</h2>
 
           <button onClick={loadAnnouncements} disabled={loading}>
@@ -217,9 +263,14 @@ function Notifications() {
             >
               <h3 style={{ marginTop: 0 }}>{item.title}</h3>
 
-              <p style={{ whiteSpace: "pre-wrap" }}>{item.message}</p>
+              <p style={{ whiteSpace: "pre-wrap" }}>
+                {item.message}
+              </p>
 
-              <hr style={{ border: "none", borderTop: "1px solid #eee" }} />
+              <hr style={{
+                border: "none",
+                borderTop: "1px solid #eee",
+              }} />
 
               <p style={{ fontSize: "13px", color: "#555" }}>
                 Sent by: {item.sentBy}
@@ -232,6 +283,22 @@ function Notifications() {
               <p style={{ fontSize: "13px", color: "#555" }}>
                 Date: {new Date(item.createdAt).toLocaleString()}
               </p>
+
+              <button
+                type="button"
+                onClick={() => deleteAnnouncement(item.id)}
+                disabled={deletingId !== null}
+                style={{
+                  background: "#dc2626",
+                  color: "#fff",
+                  border: "none",
+                  padding: "9px 18px",
+                  borderRadius: "5px",
+                  cursor: deletingId !== null ? "not-allowed" : "pointer",
+                }}
+              >
+                {deletingId === item.id ? "Deleting..." : "Delete Announcement"}
+              </button>
             </div>
           ))
         )}

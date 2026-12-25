@@ -25,64 +25,35 @@ public class Notification {
     @Column(nullable = false, length = 50)
     private String type;
 
-   @Column(name = "is_read")
-private boolean read;
+    @Column(name = "is_read")
+    private boolean read;
+
+    @Column(name = "announcement_id")
+    private Long announcementId;
 
     private LocalDateTime createdAt;
 
-    public Notification() {
-    }
+    public Notification() {}
 
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
     }
 
-    public Long getId() {
-        return id;
+    public Long getId() { return id; }
+    public User getRecipient() { return recipient; }
+    public void setRecipient(User recipient) { this.recipient = recipient; }
+    public String getTitle() { return title; }
+    public void setTitle(String title) { this.title = title; }
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
+    public String getType() { return type; }
+    public void setType(String type) { this.type = type; }
+    public boolean isRead() { return read; }
+    public void setRead(boolean read) { this.read = read; }
+    public Long getAnnouncementId() { return announcementId; }
+    public void setAnnouncementId(Long announcementId) {
+        this.announcementId = announcementId;
     }
-
-    public User getRecipient() {
-        return recipient;
-    }
-
-    public void setRecipient(User recipient) {
-        this.recipient = recipient;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    public String getMessage() {
-        return message;
-    }
-
-    public void setMessage(String message) {
-        this.message = message;
-    }
-
-    public String getType() {
-        return type;
-    }
-
-    public void setType(String type) {
-        this.type = type;
-    }
-
-    public boolean isRead() {
-        return read;
-    }
-
-    public void setRead(boolean read) {
-        this.read = read;
-    }
-
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
+    public LocalDateTime getCreatedAt() { return createdAt; }
 }

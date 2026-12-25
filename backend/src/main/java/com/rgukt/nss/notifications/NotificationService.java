@@ -1,10 +1,10 @@
-
 package com.rgukt.nss.notifications;
 
 import com.rgukt.nss.auth.User;
 import com.rgukt.nss.auth.Role;
 import com.rgukt.nss.auth.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -41,6 +41,21 @@ public class NotificationService {
         return notificationRepository.save(notification);
     }
 
+    private Notification createAnnouncementNotification(
+            User recipient,
+            Announcement announcement
+    ) {
+        Notification notification = new Notification();
+        notification.setRecipient(recipient);
+        notification.setTitle(announcement.getTitle());
+        notification.setMessage(announcement.getMessage());
+        notification.setType("ANNOUNCEMENT");
+        notification.setRead(false);
+        notification.setAnnouncementId(announcement.getId());
+
+        return notificationRepository.save(notification);
+    }
+
     public int sendAnnouncementToVolunteers(
             String title,
             String message,
@@ -49,23 +64,17 @@ public class NotificationService {
         List<User> volunteers =
                 userRepository.findByRoleAndEnabledTrue(Role.VOLUNTEER);
 
-        // Save announcement independently of recipient count.
         Announcement announcement = new Announcement();
         announcement.setTitle(title);
         announcement.setMessage(message);
         announcement.setSentBy(sentBy);
         announcement.setRecipientCount(volunteers.size());
 
-        announcementRepository.save(announcement);
+        Announcement savedAnnouncement =
+                announcementRepository.save(announcement);
 
-        // Create individual notifications for volunteers.
         for (User volunteer : volunteers) {
-            createNotification(
-                    volunteer,
-                    title,
-                    message,
-                    "ANNOUNCEMENT"
-            );
+            createAnnouncementNotification(volunteer, savedAnnouncement);
         }
 
         return volunteers.size();
@@ -73,6 +82,18 @@ public class NotificationService {
 
     public List<Announcement> getSentAnnouncements() {
         return announcementRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    @Transactional
+    public boolean deleteAnnouncement(Long announcementId) {
+        if (!announcementRepository.existsById(announcementId)) {
+            return false;
+        }
+
+        notificationRepository.deleteByAnnouncementId(announcementId);
+        announcementRepository.deleteById(announcementId);
+
+        return true;
     }
 
     public List<Notification> getUserNotifications(Long userId) {
@@ -110,4 +131,3 @@ public class NotificationService {
         notificationRepository.saveAll(notifications);
     }
 }
-
