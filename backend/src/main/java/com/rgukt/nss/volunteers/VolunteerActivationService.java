@@ -1,8 +1,11 @@
+
 package com.rgukt.nss.volunteers;
 
+import com.rgukt.nss.auth.EmailService;
 import com.rgukt.nss.auth.Role;
 import com.rgukt.nss.auth.User;
 import com.rgukt.nss.auth.UserRepository;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +23,7 @@ public class VolunteerActivationService {
     private final VolunteerActivationRepository activationRepository;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EmailService emailService;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -27,12 +31,14 @@ public class VolunteerActivationService {
             VolunteerRepository volunteerRepository,
             VolunteerActivationRepository activationRepository,
             UserRepository userRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            EmailService emailService) {
 
         this.volunteerRepository = volunteerRepository;
         this.activationRepository = activationRepository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.emailService = emailService;
     }
 
     public String generateActivationToken(Long volunteerId) {
@@ -57,17 +63,27 @@ public class VolunteerActivationService {
         String rawToken = HexFormat.of().formatHex(randomBytes);
 
         VolunteerActivation activation = new VolunteerActivation();
+
         activation.setVolunteer(volunteer);
         activation.setTokenHash(hashToken(rawToken));
         activation.setExpiresAt(LocalDateTime.now().plusHours(24));
 
         activationRepository.save(activation);
 
+        // Send activation email to the volunteer.
+        emailService.sendActivationEmail(
+                volunteer.getEmail(),
+                volunteer.getFullName(),
+                rawToken
+        );
+
         return rawToken;
     }
 
     @Transactional
-    public void activateVolunteer(String rawToken, String password) {
+    public void activateVolunteer(
+            String rawToken,
+            String password) {
 
         if (rawToken == null || rawToken.isBlank()) {
             throw new RuntimeException("Activation token is required");
@@ -76,6 +92,11 @@ public class VolunteerActivationService {
         if (password == null || password.length() < 8) {
             throw new RuntimeException(
                     "Password must contain at least 8 characters");
+        }
+
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new RuntimeException(
+                    "Password must not exceed 72 UTF-8 bytes");
         }
 
         VolunteerActivation activation =
@@ -106,6 +127,7 @@ public class VolunteerActivationService {
         }
 
         User user = new User();
+
         user.setFullName(volunteer.getFullName());
         user.setEmail(volunteer.getEmail());
         user.setPasswordHash(passwordEncoder.encode(password));
@@ -119,13 +141,19 @@ public class VolunteerActivationService {
     }
 
     private String hashToken(String token) {
+
         try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            MessageDigest digest =
+                    MessageDigest.getInstance("SHA-256");
+
             byte[] hash = digest.digest(
                     token.getBytes(StandardCharsets.UTF_8));
+
             return HexFormat.of().formatHex(hash);
+
         } catch (Exception e) {
-            throw new RuntimeException("Could not process activation token");
+            throw new RuntimeException(
+                    "Could not process activation token");
         }
     }
 }

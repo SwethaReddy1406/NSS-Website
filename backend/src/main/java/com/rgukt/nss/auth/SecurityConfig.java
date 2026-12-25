@@ -9,6 +9,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -43,7 +44,11 @@ public class SecurityConfig {
                     .secure(cookieSecure)
                 );
 
-                csrf.csrfTokenRepository(repository);
+                csrf
+                    .csrfTokenRepository(repository)
+                    .csrfTokenRequestHandler(
+                        new CsrfTokenRequestAttributeHandler()
+                    );
             })
 
             .authorizeHttpRequests(auth -> auth
@@ -78,7 +83,6 @@ public class SecurityConfig {
                 ).permitAll()
 
                 // Volunteer-only APIs
-                // IMPORTANT: Keep these BEFORE coordinator catch-all rules.
                 .requestMatchers(
                     HttpMethod.GET,
                     "/api/attendance/my",
