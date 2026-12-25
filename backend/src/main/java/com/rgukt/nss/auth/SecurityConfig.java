@@ -26,10 +26,13 @@ public class SecurityConfig {
     private boolean cookieSecure;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http)
+            throws Exception {
 
         http
-            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+            .cors(cors ->
+                cors.configurationSource(corsConfigurationSource())
+            )
 
             .csrf(csrf -> {
                 CookieCsrfTokenRepository repository =
@@ -54,49 +57,33 @@ public class SecurityConfig {
                 ).permitAll()
 
                 // Public GET APIs
-                .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/statistics").permitAll()
                 .requestMatchers(
                     HttpMethod.GET,
-                    "/api/notifications/public/announcements"
-                ).permitAll()
-
-                .requestMatchers(
-                    HttpMethod.POST,
-                    "/api/statistics/visit"
-                ).permitAll()
-
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/activities"
-                ).permitAll()
-
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/uploads/activities/**"
-                ).permitAll()
-
-                .requestMatchers(
-                    HttpMethod.GET,
+                    "/api/health",
+                    "/api/statistics",
+                    "/api/notifications/public/announcements",
+                    "/api/activities",
                     "/api/units",
-                    "/api/units/**"
+                    "/api/units/**",
+                    "/uploads/activities/**"
                 ).permitAll()
 
                 // Public POST APIs
                 .requestMatchers(
                     HttpMethod.POST,
-                    "/api/contact"
-                ).permitAll()
-
-                .requestMatchers(
-                    HttpMethod.POST,
-                    "/api/volunteers"
-                ).permitAll()
-
-                .requestMatchers(
-                    HttpMethod.POST,
+                    "/api/statistics/visit",
+                    "/api/contact",
+                    "/api/volunteers",
                     "/api/volunteer-activation/activate"
                 ).permitAll()
+
+                // Volunteer-only APIs
+                // IMPORTANT: Keep these BEFORE coordinator catch-all rules.
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/attendance/my",
+                    "/api/volunteers/my-profile"
+                ).hasRole("VOLUNTEER")
 
                 // Coordinator-only APIs
                 .requestMatchers(
@@ -116,17 +103,6 @@ public class SecurityConfig {
                     "/api/attendance/**",
                     "/api/volunteer-activation/**"
                 ).hasRole("COORDINATOR")
-
-                // Volunteer-only APIs
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/attendance/my"
-                ).hasRole("VOLUNTEER")
-
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/volunteers/my-profile"
-                ).hasRole("VOLUNTEER")
 
                 // Everything else requires authentication
                 .anyRequest().authenticated()
@@ -164,7 +140,9 @@ public class SecurityConfig {
             "X-Requested-With"
         ));
 
-        configuration.setExposedHeaders(List.of("Authorization"));
+        configuration.setExposedHeaders(
+            List.of("Authorization")
+        );
 
         UrlBasedCorsConfigurationSource source =
             new UrlBasedCorsConfigurationSource();
