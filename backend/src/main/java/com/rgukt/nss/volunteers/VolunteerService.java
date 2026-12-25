@@ -1,15 +1,28 @@
+
 package com.rgukt.nss.volunteers;
 
+import com.rgukt.nss.attendance.AttendanceRepository;
+
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 
 @Service
 public class VolunteerService {
 
     private final VolunteerRepository volunteerRepository;
+    private final AttendanceRepository attendanceRepository;
+    private final VolunteerActivationRepository activationRepository;
 
-    public VolunteerService(VolunteerRepository volunteerRepository) {
+    public VolunteerService(
+            VolunteerRepository volunteerRepository,
+            AttendanceRepository attendanceRepository,
+            VolunteerActivationRepository activationRepository) {
+
         this.volunteerRepository = volunteerRepository;
+        this.attendanceRepository = attendanceRepository;
+        this.activationRepository = activationRepository;
     }
 
     public Volunteer getVolunteerByEmail(String email) {
@@ -64,7 +77,18 @@ public class VolunteerService {
         return volunteerRepository.save(volunteer);
     }
 
+    @Transactional
     public void deleteVolunteer(Long id) {
-        volunteerRepository.delete(getVolunteerById(id));
+
+        Volunteer volunteer = getVolunteerById(id);
+
+        // Delete activation records first.
+        activationRepository.deleteByVolunteerId(id);
+
+        // Delete attendance records.
+        attendanceRepository.deleteByVolunteerId(id);
+
+        // Finally delete the volunteer.
+        volunteerRepository.delete(volunteer);
     }
 }
