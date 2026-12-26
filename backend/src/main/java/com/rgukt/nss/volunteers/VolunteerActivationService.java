@@ -41,6 +41,7 @@ public class VolunteerActivationService {
         this.emailService = emailService;
     }
 
+    @Transactional
     public String generateActivationToken(Long volunteerId) {
 
         Volunteer volunteer = volunteerRepository.findById(volunteerId)
@@ -52,10 +53,14 @@ public class VolunteerActivationService {
                     "Only approved volunteers can activate accounts");
         }
 
-        if (userRepository.existsByEmail(volunteer.getEmail())) {
-            throw new RuntimeException(
-                    "This volunteer already has a login account");
-        }
+        // Protect existing coordinator accounts.
+        userRepository.findByEmail(volunteer.getEmail())
+                .ifPresent(user -> {
+                    if (user.getRole() != Role.VOLUNTEER) {
+                        throw new RuntimeException(
+                                "This email belongs to a non-volunteer account");
+                    }
+                });
 
         byte[] randomBytes = new byte[32];
         secureRandom.nextBytes(randomBytes);
@@ -63,14 +68,12 @@ public class VolunteerActivationService {
         String rawToken = HexFormat.of().formatHex(randomBytes);
 
         VolunteerActivation activation = new VolunteerActivation();
-
         activation.setVolunteer(volunteer);
         activation.setTokenHash(hashToken(rawToken));
         activation.setExpiresAt(LocalDateTime.now().plusHours(24));
 
         activationRepository.save(activation);
 
-        // Send activation email to the volunteer.
         emailService.sendActivationEmail(
                 volunteer.getEmail(),
                 volunteer.getFullName(),
@@ -81,9 +84,7 @@ public class VolunteerActivationService {
     }
 
     @Transactional
-    public void activateVolunteer(
-            String rawToken,
-            String password) {
+    public void activateVolunteer(String rawToken, String password) {
 
         if (rawToken == null || rawToken.isBlank()) {
             throw new RuntimeException("Activation token is required");
@@ -121,13 +122,16 @@ public class VolunteerActivationService {
                     "Your volunteer registration is not approved");
         }
 
-        if (userRepository.existsByEmail(volunteer.getEmail())) {
+        User user = userRepository.findByEmail(volunteer.getEmail())
+                .orElseGet(User::new);
+
+        // Never overwrite a coordinator or another account type.
+        if (user.getId() != null && user.getRole() != Role.VOLUNTEER) {
             throw new RuntimeException(
-                    "An account already exists for this email");
+                    "This email belongs to a non-volunteer account");
         }
 
-        User user = new User();
-
+        // Create a new account or update the existing volunteer account.
         user.setFullName(volunteer.getFullName());
         user.setEmail(volunteer.getEmail());
         user.setPasswordHash(passwordEncoder.encode(password));
@@ -157,3 +161,4 @@ public class VolunteerActivationService {
         }
     }
 }
+
