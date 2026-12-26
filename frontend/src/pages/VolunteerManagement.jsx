@@ -33,6 +33,8 @@ const readResponse = async (response) => {
 
 function VolunteerManagement() {
   const [volunteers, setVolunteers] = useState([]);
+  const [archivedVolunteers, setArchivedVolunteers] = useState([]);
+  const [view, setView] = useState("active");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -72,6 +74,18 @@ function VolunteerManagement() {
       }
 
       setVolunteers(data);
+
+      const archivedResponse = await apiFetch(`${API}/archived`);
+      if (!archivedResponse.ok) {
+        const archivedData = await readResponse(archivedResponse);
+        throw new Error(archivedData.message || "Unable to load archived volunteers.");
+      }
+
+      const archivedData = await archivedResponse.json();
+      if (!Array.isArray(archivedData)) {
+        throw new Error("Invalid archived volunteer data.");
+      }
+      setArchivedVolunteers(archivedData);
     } catch (err) {
       setError(err.message || "Unable to load volunteers.");
     } finally {
@@ -309,7 +323,7 @@ function VolunteerManagement() {
   const handleDelete = async (volunteer) => {
     if (
       !window.confirm(
-        `Are you sure you want to delete ${volunteer.fullName}?`
+        `Archive ${volunteer.fullName}? Their login will be disabled, but all records will be preserved.`
       )
     ) {
       return;
@@ -331,17 +345,46 @@ function VolunteerManagement() {
       if (!response.ok) {
         const data = await readResponse(response);
         throw new Error(
-          data.message || `Failed to delete volunteer (${response.status}).`
+          data.message || `Failed to archive volunteer (${response.status}).`
         );
       }
 
-      setSuccess("Volunteer deleted successfully.");
+      setSuccess("Volunteer archived successfully. All records have been preserved.");
       setActivationLink("");
       setActivationVolunteerId(null);
 
       await loadVolunteers();
     } catch (err) {
       setError(err.message);
+    }
+  };
+
+  // Restore archived volunteer
+  const handleRestore = async (volunteer) => {
+    if (!window.confirm(`Restore ${volunteer.fullName}? Their existing login will be re-enabled.`)) {
+      return;
+    }
+
+    setError("");
+    setSuccess("");
+
+    try {
+      const token = await getCsrfToken();
+      const response = await apiFetch(`${API}/${volunteer.id}/restore`, {
+        method: "POST",
+        headers: { "X-XSRF-TOKEN": token },
+      });
+
+      const data = await readResponse(response);
+      if (!response.ok) {
+        throw new Error(data.message || `Failed to restore volunteer (${response.status}).`);
+      }
+
+      setSuccess(`${volunteer.fullName} restored successfully.`);
+      await loadVolunteers();
+      setView("active");
+    } catch (err) {
+      setError(err.message || "Unable to restore volunteer.");
     }
   };
 
@@ -360,6 +403,16 @@ function VolunteerManagement() {
       volunteer.status === statusFilter;
 
     return matchesSearch && matchesStatus;
+  });
+
+  const filteredArchivedVolunteers = archivedVolunteers.filter((volunteer) => {
+    const searchText = search.toLowerCase();
+    return (
+      (volunteer.fullName || "").toLowerCase().includes(searchText) ||
+      (volunteer.studentId || "").toLowerCase().includes(searchText) ||
+      (volunteer.email || "").toLowerCase().includes(searchText) ||
+      (volunteer.unitName || "").toLowerCase().includes(searchText)
+    );
   });
 
   const pendingCount = volunteers.filter(
@@ -619,13 +672,36 @@ function VolunteerManagement() {
       {/* Volunteers table */}
       <div className="volunteer-table-card">
         <div className="volunteer-table-heading">
-          <h2>All Volunteers</h2>
+          <h2>{view === "active" ? "Active Volunteers" : "Archived Volunteers"}</h2>
 
           <button
             className="volunteer-refresh-btn"
             onClick={loadVolunteers}
           >
             ↻ Refresh
+          </button>
+        </div>
+
+        <div style={{ display: "flex", gap: "10px", marginBottom: "16px", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            onClick={() => { setView("active"); setSearch(""); }}
+            style={{ padding: "9px 16px", cursor: "pointer", borderRadius: "6px",
+              border: "1px solid #2563eb",
+              background: view === "active" ? "#2563eb" : "white",
+              color: view === "active" ? "white" : "#2563eb" }}
+          >
+            Active Volunteers ({volunteers.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => { setView("archived"); setSearch(""); }}
+            style={{ padding: "9px 16px", cursor: "pointer", borderRadius: "6px",
+              border: "1px solid #64748b",
+              background: view === "archived" ? "#64748b" : "white",
+              color: view === "archived" ? "white" : "#334155" }}
+          >
+            Archived Volunteers ({archivedVolunteers.length})
           </button>
         </div>
 
@@ -638,7 +714,7 @@ function VolunteerManagement() {
             onChange={(e) => setSearch(e.target.value)}
           />
 
-          <select
+          {view === "active" && <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
@@ -646,17 +722,17 @@ function VolunteerManagement() {
             <option value="PENDING">Pending</option>
             <option value="ACTIVE">Active</option>
             <option value="REJECTED">Rejected</option>
-          </select>
+          </select>}
         </div>
 
         {loading ? (
           <div className="volunteer-loading">
             Loading volunteers...
           </div>
-        ) : filteredVolunteers.length === 0 ? (
+        ) : (view === "active" ? filteredVolunteers : filteredArchivedVolunteers).length === 0 ? (
           <div className="volunteer-empty">
             <h3>No volunteers found</h3>
-            <p>Try changing your search or add a volunteer.</p>
+            <p>{view === "active" ? "Try changing your search or add a volunteer." : "No archived volunteers found."}</p>
           </div>
         ) : (
           <div className="volunteer-table-scroll">
@@ -675,7 +751,7 @@ function VolunteerManagement() {
               </thead>
 
               <tbody>
-                {filteredVolunteers.map((volunteer) => (
+                {(view === "active" ? filteredVolunteers : filteredArchivedVolunteers).map((volunteer) => (
                   <tr key={volunteer.id}>
                     <td>#{volunteer.id}</td>
                     <td>{volunteer.studentId}</td>
@@ -698,6 +774,18 @@ function VolunteerManagement() {
 
                     <td>
                       <div className="volunteer-actions">
+                        {view === "archived" ? (
+                          <button
+                            type="button"
+                            onClick={() => handleRestore(volunteer)}
+                            style={{ padding: "7px 12px", cursor: "pointer",
+                              background: "#15803d", color: "white",
+                              border: "none", borderRadius: "5px" }}
+                          >
+                            Restore
+                          </button>
+                        ) : (
+                          <>
                         {volunteer.status === "PENDING" && (
                           <>
                             <button
@@ -754,8 +842,10 @@ function VolunteerManagement() {
                           className="volunteer-delete-btn"
                           onClick={() => handleDelete(volunteer)}
                         >
-                          Delete
+                          Archive
                         </button>
+                          </>
+                        )}
                       </div>
 
                       {activationVolunteerId === volunteer.id &&
