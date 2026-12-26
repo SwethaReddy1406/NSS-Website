@@ -1,7 +1,9 @@
-
 package com.rgukt.nss.auth;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
@@ -9,28 +11,32 @@ import org.springframework.stereotype.Service;
 @Service
 public class EmailService {
 
+    private static final Logger logger =
+            LoggerFactory.getLogger(EmailService.class);
+
     private final JavaMailSender mailSender;
 
-    @Value("${spring.mail.username}")
+    @Value("${spring.mail.username:}")
     private String senderEmail;
 
-    @Value("${app.frontend-url}")
+    @Value("${app.frontend-url:http://localhost:5173}")
     private String frontendUrl;
 
     public EmailService(JavaMailSender mailSender) {
         this.mailSender = mailSender;
     }
 
-    public void sendActivationEmail(
-            String email,
-            String name,
-            String token) {
+    public boolean sendActivationEmail(
+            String email, String name, String token) {
 
         String link = frontendUrl + "/activate?token=" + token;
 
         SimpleMailMessage message = new SimpleMailMessage();
 
-        message.setFrom(senderEmail);
+        if (senderEmail != null && !senderEmail.isBlank()) {
+            message.setFrom(senderEmail);
+        }
+
         message.setTo(email);
         message.setSubject(
                 "NSS RGUKT Basar - Volunteer Account Activation");
@@ -38,44 +44,43 @@ public class EmailService {
         message.setText(
                 "Dear " + name + ",\n\n" +
                 "Your NSS volunteer registration has been approved.\n\n" +
-                "Activate your account and create your password using this link:\n\n" +
+                "Activate your account using this link:\n\n" +
                 link + "\n\n" +
-                "This activation link expires in 24 hours and can only be used once.\n\n" +
-                "Regards,\n" +
-                "NSS Coordinator\n" +
-                "RGUKT Basar"
+                "This link expires in 24 hours and can only be used once.\n\n" +
+                "Regards,\nNSS Coordinator\nRGUKT Basar"
         );
 
-        mailSender.send(message);
+        try {
+            mailSender.send(message);
+            return true;
+        } catch (MailException e) {
+            logger.error("Activation email failed: {}", e.getMessage());
+            return false;
+        }
     }
 
     public void sendPasswordResetEmail(
-            String email,
-            String name,
-            String token) {
+            String email, String name, String token) {
 
         String link = frontendUrl + "/reset-password?token=" + token;
 
         SimpleMailMessage message = new SimpleMailMessage();
 
-        message.setFrom(senderEmail);
+        if (senderEmail != null && !senderEmail.isBlank()) {
+            message.setFrom(senderEmail);
+        }
+
         message.setTo(email);
-        message.setSubject(
-                "NSS RGUKT Basar - Password Reset");
+        message.setSubject("NSS RGUKT Basar - Password Reset");
 
         message.setText(
                 "Dear " + name + ",\n\n" +
-                "A password reset was requested for your NSS account.\n\n" +
                 "Reset your password using this link:\n\n" +
                 link + "\n\n" +
-                "This link expires in 30 minutes and can only be used once.\n" +
-                "If you did not request this, please ignore this email.\n\n" +
-                "Regards,\n" +
-                "NSS Coordinator\n" +
-                "RGUKT Basar"
+                "This link expires in 30 minutes.\n\n" +
+                "Regards,\nNSS Coordinator\nRGUKT Basar"
         );
 
         mailSender.send(message);
     }
 }
-

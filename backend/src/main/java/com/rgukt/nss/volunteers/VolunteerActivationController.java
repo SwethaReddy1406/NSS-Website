@@ -1,6 +1,7 @@
 
 package com.rgukt.nss.volunteers;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -12,12 +13,14 @@ public class VolunteerActivationController {
 
     private final VolunteerActivationService activationService;
 
+    @Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
+
     public VolunteerActivationController(
             VolunteerActivationService activationService) {
         this.activationService = activationService;
     }
 
-    // Coordinator generates an activation link
     @PostMapping("/{volunteerId}/generate")
     public ResponseEntity<?> generateActivationLink(
             @PathVariable Long volunteerId) {
@@ -27,7 +30,7 @@ public class VolunteerActivationController {
                     activationService.generateActivationToken(volunteerId);
 
             String activationUrl =
-                    "https://nss-website-1-z1sv.onrender.com/activate?token=" + token;
+                    frontendUrl + "/activate?token=" + token;
 
             return ResponseEntity.ok(Map.of(
                     "success", true,
@@ -38,12 +41,13 @@ public class VolunteerActivationController {
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of(
                     "success", false,
-                    "message", e.getMessage()
+                    "message", e.getMessage() == null
+                            ? "Unable to generate activation link"
+                            : e.getMessage()
             ));
         }
     }
 
-    // Volunteer activates account by setting password
     @PostMapping("/activate")
     public ResponseEntity<?> activateAccount(
             @RequestBody ActivationRequest request) {
@@ -62,7 +66,9 @@ public class VolunteerActivationController {
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of(
                     "success", false,
-                    "message", e.getMessage()
+                    "message", e.getMessage() == null
+                            ? "Unable to activate account"
+                            : e.getMessage()
             ));
         }
     }
